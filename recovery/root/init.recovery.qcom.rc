@@ -12,6 +12,12 @@ on init
 on fs
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+    # qseecomd (runs as system) keeps the TZ secure file system in
+    # /mnt/vendor/persist/data; without it gatekeeper/spblob verify hangs and
+    # wedges the keymaster TA, so lockscreen decryption never succeeds.
+    mkdir /mnt/vendor/persist 0771 root system
+    wait /dev/block/bootdevice/by-name/persist
+    mount ext4 /dev/block/bootdevice/by-name/persist /mnt/vendor/persist noatime nosuid nodev
     # Set fscklog permission
     chown root system /dev/fscklogs/log
     chmod 0770 /dev/fscklogs/log
