@@ -1,24 +1,19 @@
 #!/sbin/bash
-win=/dev/block/sda32
-esp=/dev/block/sda31
+iosdata=/dev/block/sda33
+iossys=/dev/block/sda32
 removeparts(){
     for i in $(seq 31 40); do
         parted -s /dev/block/sda rm $i 2>/dev/null
     done
 }
 
-formatwinesp(){
-mkfs.fat -F32 -s1 $esp -n ESPNABU
-mkfs.ntfs -f $win -L WINNABU
+formatios(){
+dd if=/dev/zero of=$iossys bs=4096 count=4096 conv=fsync
+dd if=/dev/zero of=$iosdata bs=4096 count=4096 conv=fsync
 }
 
 formatdata(){
 make_f2fs -f -g android /dev/block/sda31
-mke2fs -t ext4 -F /dev/block/sda19
-}
-
-formatwindata(){
-make_f2fs -f -g android /dev/block/sda33
 mke2fs -t ext4 -F /dev/block/sda19
 }
 

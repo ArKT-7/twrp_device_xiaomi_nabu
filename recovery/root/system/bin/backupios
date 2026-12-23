@@ -1,0 +1,35 @@
+#!/sbin/bash
+
+syspart=/dev/block/by-name/hakios_system
+datapart=/dev/block/by-name/hakios_data
+defaultpath=/sdcard/iosbackup
+
+printf "\n==== iPadOS Backup ====\n"
+printf "Default backup path: $defaultpath\n"
+printf "Enter custom path or press Enter to use default:\n> "
+read -r p
+backuppath="${p:-$defaultpath}"
+
+mkdir -p "$backuppath" || { echo "Failed to create $backuppath"; exit 1; }
+touch "$backuppath/.test" && rm "$backuppath/.test" || { echo "Path not writable"; exit 1; }
+
+[ -e "$syspart" -a -e "$datapart" ] || { echo "iPadOS partitions missing"; exit 1; }
+
+avaisize=$(df -k "$backuppath" | awk 'NR==2 {print $4}') || { echo "Failed to get available space"; exit 1; }
+requsize=$(( ($(blockdev --getsize64 "$syspart") + $(blockdev --getsize64 "$datapart") / 4) / 1024 ))
+
+echo "Required Size : $(awk "BEGIN {printf \"%.2f\", $requsize/1e6}") GB"
+echo "Available size : $(awk "BEGIN {printf \"%.2f\", $avaisize/1e6}") GB"
+
+[ "$avaisize" -gt "$requsize" ] || { echo "Not enough free space"; exit 1; }
+
+set -o pipefail
+blockdev --getsize64 "$syspart" > "$backuppath/hakios_system.size"
+blockdev --getsize64 "$datapart" > "$backuppath/hakios_data.size"
+
+echo "Backing up iPadOS system..."
+dd if="$syspart" bs=1048576 | gzip -1 > "$backuppath/hakios_system.img.gz" || { echo "Backup failed (space?)"; exit 1; }
+echo "Backing up iPadOS data..."
+dd if="$datapart" bs=1048576 | gzip -1 > "$backuppath/hakios_data.img.gz" || { echo "Backup failed (space?)"; exit 1; }
+sync
+echo "Backup complete to $backuppath"

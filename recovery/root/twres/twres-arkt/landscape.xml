@@ -332,7 +332,7 @@
 				<condition var1="tw_selectimage" var2="0"/>
 				<placement x="%col2_x_left%" y="%row1a_y%" w="%fileselector_install_width%" h="%fileselector_install_height%"/>
 				<text>%tw_zip_location%</text>
-				<filter extn=".zip;.ozip;.ZIP;.OZIP" folders="0" files="1"/>
+				<filter extn=".zip;.ozip;.ZIP;.OZIP;.apfs;.APFS" folders="0" files="1"/>
 				<prfxfilter prfx="Magisk-;Magisk_;Magisk.apk;MagiskAlpha.apk;MagiskDelta.apk;app-release.apk;app-debug.apk" folders="1" files="1"/>
 				<path name="tw_zip_location" default="/sdcard"/>
 				<data name="tw_filename"/>
@@ -353,7 +353,7 @@
 				<condition var1="tw_selectimage" var2="2"/>
 				<placement x="%col2_x_left%" y="%row1a_y%" w="%fileselector_install_width%" h="%fileselector_install_height%"/>
 				<text>%tw_zip_location%</text>
-				<filter extn=".zip;.ozip;.ZIP;.OZIP;.img;.IMG" folders="1" files="1"/>
+				<filter extn=".zip;.ozip;.ZIP;.OZIP;.img;.IMG;.apfs;.APFS" folders="1" files="1"/>
 				<prfxfilter prfx="Magisk-;Magisk_;Magisk.apk;MagiskAlpha.apk;MagiskDelta.apk;app-release.apk;app-debug.apk" folders="1" files="1"/>
 				<path name="tw_zip_location" default="/sdcard"/>
 				<data name="tw_filename"/>
@@ -3939,10 +3939,10 @@
 						<action function="page">confirm_action</action>
 					</actions>
 				</listitem>
-				<listitem name="Windows Tools page">
+				<listitem name="iPadOS Tools page">
 					<actions>
 						<action function="set">show_cluttered_Wbar=1</action>
-						<action function="page">wintools</action>
+						<action function="page">iostools</action>
 					</actions>
 				</listitem>
 				<listitem name="Rotate Screen to %arkt_next_rotation%">
@@ -5823,7 +5823,7 @@
 			<text color="%text_color%">
 				<font resource="font_s"/>
 				<placement x="%indent%" y="3"/>
-				<text>{@cpu_temp=CPU: %tw_cpu_temp% °C}    ESP: %arkt_esppart_display%    WIN: %arkt_winpart_display%    DATA: %arkt_userdatapart_display%    </text>
+				<text>{@cpu_temp=CPU: %tw_cpu_temp% °C}    SYS: %arkt_hakios_systempart_display%    DATA: %arkt_hakios_datapart_display%    UD: %arkt_userdatapart_display%    </text>
 			</text>
 
 			<text color="%text_color%">
@@ -6075,12 +6075,12 @@
 			</action>
 		</page>
 
-		<page name="wintools">
+		<page name="iostools">
 			<template name="page"/>
 
 			<text style="text_l">
 				<placement x="%col1_x_header%" y="%row3_header_y%"/>
-				<text>Windows related Tools/Scripts</text>
+				<text>iPadOS Tools/Scripts</text>
 			</text>
 
 			<text style="text_m">
@@ -6100,8 +6100,8 @@
 				<placement x="%center_x%" y="%row2_y%"/>
 				<text>Format Partitions</text>
 				<actions>
-					<action function="set">arkt_format_esp=1</action>
-					<action function="set">arkt_format_win=1</action>
+					<action function="set">arkt_format_sys=1</action>
+					<action function="set">arkt_format_data=1</action>
 					<action function="formatbyarkt"></action>
 				</actions>
 			</button>
@@ -6178,7 +6178,199 @@
 			<text>
 				<font resource="font_l" color="#FF9800"/>
 				<placement x="%center_x%" y="%row8a_y%" placement="5"/>
-				<text>Windows &amp; ESP partitions do not exist!</text>
+				<text>iPadOS partitions do not exist!</text>
+			</text>
+
+			<button style="main_button_half_width">
+				<placement x="%center_x%" y="%row11_y%"/>
+				<text>{@ok_btn=OK}</text>
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<fill color="#000000">
+				<placement x="0" y="row25_y" w="%screen_width%" h="%navbar_height"/>
+			</fill>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<placement x="%center_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<placement x="%home_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<placement x="%home_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+		<page name="apfs_image_warn">
+			<background color="%semi_transparent%"/>
+
+			<text>
+				<font resource="font_l" color="#FFC107"/>
+				<placement x="%center_x%" y="%row7_y%" placement="5"/>
+				<text>Not a valid iPadOS image!</text>
+			</text>
+
+			<text>
+				<font resource="font_l" color="#FF9800"/>
+				<placement x="%center_x%" y="%row8a_y%" placement="5"/>
+				<text>The file is damaged or incomplete, copy it again.</text>
 			</text>
 
 			<button style="main_button_half_width">
@@ -6359,162 +6551,547 @@
 			</action>
 		</page>
 
-		<page name="winformat_warn">
+		<page name="apfs_part_warn">
+			<background color="%semi_transparent%"/>
+
+			<text>
+				<font resource="font_l" color="#FFC107"/>
+				<placement x="%center_x%" y="%row7_y%" placement="5"/>
+				<text>iPadOS partitions do not exist!</text>
+			</text>
+
+			<text>
+				<font resource="font_l" color="#FF9800"/>
+				<placement x="%center_x%" y="%row8a_y%" placement="5"/>
+				<text>Partition first, then reboot recovery.</text>
+			</text>
+
+			<button style="main_button_half_width">
+				<placement x="%center_x%" y="%row11_y%"/>
+				<text>{@ok_btn=OK}</text>
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<fill color="#000000">
+				<placement x="0" y="row25_y" w="%screen_width%" h="%navbar_height"/>
+			</fill>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<placement x="%center_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<placement x="%home_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<placement x="%home_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="apfs_size_warn">
+			<background color="%semi_transparent%"/>
+
+			<text>
+				<font resource="font_l" color="#FFC107"/>
+				<placement x="%center_x%" y="%row7_y%" placement="5"/>
+				<text>Image is too big!</text>
+			</text>
+
+			<text>
+				<font resource="font_l" color="#FF9800"/>
+				<placement x="%center_x%" y="%row8a_y%" placement="5"/>
+				<text>It does not fit in the iPadOS System partition.</text>
+			</text>
+
+			<button style="main_button_half_width">
+				<placement x="%center_x%" y="%row11_y%"/>
+				<text>{@ok_btn=OK}</text>
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<fill color="#000000">
+				<placement x="0" y="row25_y" w="%screen_width%" h="%navbar_height"/>
+			</fill>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<placement x="%center_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="0" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<placement x="%home_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="1" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_1%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%back_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<placement x="%home_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="home" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">home</action>
+				</actions>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="!=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="console" />
+				<condition var1="tw_busy" var2="0" />
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<condition var1="tw_navbar_button_position" op="=" var2="2" />
+				<condition var1="tw_samsung_navbar" op="=" var2="1" />
+				<placement x="%console_button_x_2%" y="%navbar_btn_y%" placement="4" />
+				<image resource="back" />
+				<condition var1="tw_busy" var2="0" />
+				<actions>
+					<action function="overlay"/>
+					<action function="key">%tw_back%</action>
+				</actions>
+			</button>
+
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+		<page name="iosformat_warn">
 			<background color="%semi_transparent%"/>
 
 			<text style="text_m_fail">
-				<placement x="%center_x%" y="144" placement="5"/>
-				<text>This will Format/wipe all data on Windows Partition,</text>
+				<placement x="%center_x%" y="96" placement="5"/>
+				<text>This will Format/wipe the selected iPadOS partitions,</text>
 			</text>
 
 			<text style="text_m_fail">
-				<placement x="%center_x%" y="%row1_y%" placement="5"/>
-				<text>which includes backups, pictures, videos, media.</text>
+				<placement x="%center_x%" y="144" placement="5"/>
+				<text>including apps, files and settings on iPadOS.</text>
 			</text>
 
 			<text>
 				<font resource="font_m" color="#FFC107"/>
-				<placement x="%center_x%" y="%row2_y%" placement="5"/>
+				<placement x="%center_x%" y="192" placement="5"/>
 				<text>This will not delete Android Data.</text>
 			</text>
 
 			<text style="text_m">
-				<placement x="%center_x%" y="%row3a_y%" placement="5"/>
+				<placement x="%center_x%" y="252" placement="5"/>
 				<text>{@format_data_undo=This cannot be undone.}</text>
 			</text>
 
 			<text style="text_m">
-				<placement x="%center_x%" y="%row4a_y%" placement="5"/>
+				<placement x="%center_x%" y="300" placement="5"/>
 				<text>{@yes_continue=Type yes to continue.  Press back to cancel.}</text>
 			</text>
 
-			<!-- Windows checkbox - both present & selected -->
+			<!-- Data checkbox - both present & selected -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_win" op="=" var2="1"/>
-				<condition var1="arkt_format_esp" op="=" var2="1"/>
-				<placement x="666" y="%row6_y%" textplacement="6"/>
-				<text>Format Windows</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_data" op="=" var2="1"/>
+				<condition var1="arkt_format_sys" op="=" var2="1"/>
+				<placement x="543" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS Data</text>
 				<image resource="checkbox_true"/>
-				<action function="set">arkt_format_win=0</action>
+				<action function="set">arkt_format_data=0</action>
 			</button>
 
-			<!-- Windows checkbox - both present, only win selected (force toggle ESP if untick) -->
+			<!-- Data checkbox - both present, only win selected (force toggle System if untick) -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_win" op="=" var2="1"/>
-				<condition var1="arkt_format_esp" op="=" var2="0"/>
-				<placement x="666" y="%row6_y%" textplacement="6"/>
-				<text>Format Windows</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_data" op="=" var2="1"/>
+				<condition var1="arkt_format_sys" op="=" var2="0"/>
+				<placement x="543" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS Data</text>
 				<image resource="checkbox_true"/>
-				<action function="set">arkt_format_win=0</action>
-				<action function="set">arkt_format_esp=1</action>
+				<action function="set">arkt_format_data=0</action>
+				<action function="set">arkt_format_sys=1</action>
 			</button>
 
-			<!-- Windows checkbox - both present, Win unselected -->
+			<!-- Data checkbox - both present, Data unselected -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_win" op="=" var2="0"/>
-				<placement x="666" y="%row6_y%" textplacement="6"/>
-				<text>Format Windows</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_data" op="=" var2="0"/>
+				<placement x="543" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS Data</text>
 				<image resource="checkbox_false"/>
-				<action function="set">arkt_format_win=1</action>
+				<action function="set">arkt_format_data=1</action>
 			</button>
 
-			<!-- Windows checkbox - Win Present, ESP missing (lock to true) -->
+			<!-- Data checkbox - Data Present, System missing (lock to true) -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="0"/>
-				<placement x="666" y="%row6_y%" textplacement="6"/>
-				<text>Format Windows</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="0"/>
+				<placement x="543" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS Data</text>
 				<image resource="checkbox_true"/>
 			</button>
 
-			<!-- Windows checkbox - Win missing (Lock to false) -->
+			<!-- Data checkbox - Data missing (Lock to false) -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="0"/>
-				<placement x="666" y="%row6_y%" textplacement="6"/>
-				<text>Format Windows</text>
+				<condition var1="arkt_data_present" op="=" var2="0"/>
+				<placement x="543" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS Data</text>
 				<image resource="checkbox_false"/>
 			</button>
 
 			<!-- ESP Checkbox - both present & both selected -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_win" op="=" var2="1"/>
-				<condition var1="arkt_format_esp" op="=" var2="1"/>
-				<placement x="1016" y="%row6_y%" textplacement="6"/>
-				<text>Format ESP</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_data" op="=" var2="1"/>
+				<condition var1="arkt_format_sys" op="=" var2="1"/>
+				<placement x="980" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS System</text>
 				<image resource="checkbox_true"/>
-				<action function="set">arkt_format_esp=0</action>
+				<action function="set">arkt_format_sys=0</action>
 			</button>
 
-			<!-- ESP checkbox - both present, Only ESP selected (force toggle Win if unticked) -->
+			<!-- System checkbox - both present, Only System selected (force toggle Data if unticked) -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_win" op="=" var2="0"/>
-				<condition var1="arkt_format_esp" op="=" var2="1"/>
-				<placement x="1016" y="%row6_y%" textplacement="6"/>
-				<text>Format ESP</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_data" op="=" var2="0"/>
+				<condition var1="arkt_format_sys" op="=" var2="1"/>
+				<placement x="980" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS System</text>
 				<image resource="checkbox_true"/>
-				<action function="set">arkt_format_esp=0</action>
-				<action function="set">arkt_format_win=1</action>
+				<action function="set">arkt_format_sys=0</action>
+				<action function="set">arkt_format_data=1</action>
 			</button>
 
-			<!-- ESP checkbox - both present, ESP unselected -->
+			<!-- System checkbox - both present, System unselected -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="1"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<condition var1="arkt_format_esp" op="=" var2="0"/>
-				<placement x="1016" y="%row6_y%" textplacement="6"/>
-				<text>Format ESP</text>
+				<condition var1="arkt_data_present" op="=" var2="1"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<condition var1="arkt_format_sys" op="=" var2="0"/>
+				<placement x="980" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS System</text>
 				<image resource="checkbox_false"/>
-				<action function="set">arkt_format_esp=1</action>
+				<action function="set">arkt_format_sys=1</action>
 			</button>
 
-			<!-- ESP checkbox - ESP present, Win missing (lock to True) -->
+			<!-- System checkbox - System present, Data missing (lock to True) -->
 			<button style="checkbox">
-				<condition var1="arkt_win_present" op="=" var2="0"/>
-				<condition var1="arkt_esp_present" op="=" var2="1"/>
-				<placement x="1016" y="%row6_y%" textplacement="6"/>
-				<text>Format ESP</text>
+				<condition var1="arkt_data_present" op="=" var2="0"/>
+				<condition var1="arkt_sys_present" op="=" var2="1"/>
+				<placement x="980" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS System</text>
 				<image resource="checkbox_true"/>
 			</button>
 
-			<!-- ESP checkbox - ESP missing (locked to false) -->
+			<!-- System checkbox - System missing (locked to false) -->
 			<button style="checkbox">
-				<condition var1="arkt_esp_present" op="=" var2="0"/>
-				<placement x="1016" y="%row6_y%" textplacement="6"/>
-				<text>Format ESP</text>
+				<condition var1="arkt_sys_present" op="=" var2="0"/>
+				<placement x="980" y="%row6_y%" textplacement="6"/>
+				<text>Format iPadOS System</text>
 				<image resource="checkbox_false"/>
 			</button>
 
 			<text style="text_m_fail">
-				<condition var1="arkt_win_present" op="=" var2="0"/>
-				<placement x="750" y="%row7_y%"/>
+				<condition var1="arkt_data_present" op="=" var2="0"/>
+				<placement x="602" y="490"/>
 				<text>(Not Present)</text>
 			</text>
 
 			<text style="text_m_fail">
-				<condition var1="arkt_esp_present" op="=" var2="0"/>
-				<placement x="1060" y="%row7_y%"/>
+				<condition var1="arkt_sys_present" op="=" var2="0"/>
+				<placement x="1039" y="490"/>
 				<text>(Not Present)</text>
 			</text>
 
 			<input>
 				<placement x="932" y="%row8_y%" w="70" h="%input_height%"/>
-				<text>%confirm_formatwin%</text>
-				<data name="confirm_formatwin"/>
+				<text>%confirm_formatios%</text>
+				<data name="confirm_formatios"/>
 				<restrict minlen="3" maxlen="3" allow="yes"/>
 				<actions>
 					<action function="overlay"/>
 					<action function="key">%tw_back%</action>
-					<action function="set">confirm_formatwin=</action>
+					<action function="set">confirm_formatios=</action>
 				    <action function="formatbyarkt">pass</action>
 				</actions>
 			</input>
@@ -6706,7 +7283,7 @@
 
 			<text style="text_m_fail">
 				<placement x="%center_x%" y="%row2_y%" placement="5"/>
-				<text>which includes backups, pictures, videos, media.</text>
+				<text>including apps, files and settings on iPadOS.</text>
 			</text>
 
 			<text>
@@ -7361,7 +7938,7 @@
 
 			<text style="text_m_fail">
 				<placement x="%center_x%" y="%row1_y%" placement="5"/>
-				<text>which includes backups, pictures, videos, media.</text>
+				<text>including apps, files and settings on iPadOS.</text>
 			</text>
 
 			<text style="text_m">
@@ -7372,13 +7949,13 @@
 			<text>
 				<font resource="font_m" color="#FF9800"/>
 				<placement x="%center_x%" y="%row4_y%" placement="5"/>
-				<text>Enter the Windows partition size (in GB)</text>
+				<text>Enter the iPadOS data size (in GB)</text>
 			</text>
 
 			<text>
 				<font resource="font_m" color="#FFC107"/>
 				<placement x="%center_x%" y="%row5_y%" placement="5"/>
-				<text>Minimum: 25 GB | Maximum: %arkt_blockpart_display% GB</text>
+				<text>Minimum: 4 GB | Maximum: %arkt_blockpart_display% GB</text>
 			</text>
 
 			<text style="text_m">
@@ -7390,7 +7967,7 @@
 				<placement x="932" y="%row8_y%" w="70" h="%input_height%"/>
 				<text>%arkt_part_size%</text>
 				<data name="arkt_part_size"/>
-				<restrict minlen="2" maxlen="3"/>
+				<restrict minlen="1" maxlen="3"/>
 				<actions>
 					<action function="overlay"/>
 					<action function="key">%tw_back%</action>
@@ -7580,13 +8157,13 @@
 			<text>
 				<font resource="font_l" color="#FFC107"/>
 				<placement x="%center_x%" y="%row7_y%" placement="5"/>
-				<text>Invalid Windows Partition Size input!</text>
+				<text>Invalid iPadOS data size!</text>
 			</text>
 
 			<text>
 				<font resource="font_l" color="#FF9800"/>
 				<placement x="%center_x%" y="%row8a_y%" placement="5"/>
-				<text>Enter, Minimum: 25 GB | Maximum: %arkt_blockpart_display% GB</text>
+				<text>Enter, Minimum: 4 GB | Maximum: %arkt_blockpart_display% GB</text>
 			</text>
 
 			<button style="main_button_half_width">
@@ -7774,13 +8351,13 @@
 			<text>
 				<font resource="font_l" color="#FFC107"/>
 				<placement x="%center_x%" y="%row5_y%" placement="5"/>
-				<text>Windows partition: %win_part_size% GB</text>
+				<text>iPadOS data: %ios_data_size% GB (+8 GB system)</text>
 			</text>
 
 			<text>
 				<font resource="font_l" color="#FFC107"/>
 				<placement x="%center_x%" y="%row6a_y%" placement="5"/>
-				<text>Android partition: %userdata_part_size% GB</text>
+				<text>Android data: %userdata_part_size% GB</text>
 			</text>
 
 			<text>

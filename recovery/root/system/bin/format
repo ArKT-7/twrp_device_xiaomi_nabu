@@ -1,29 +1,36 @@
 #!/sbin/bash
-winpart=/dev/block/by-name/win
-esppart=/dev/block/by-name/esp
+syspart=/dev/block/by-name/hakios_system
+datapart=/dev/block/by-name/hakios_data
 userdata=/dev/block/by-name/userdata
 metadata=/dev/block/by-name/metadata
 cust=/dev/block/by-name/cust
-[ -e "$winpart" -a -e "$esppart" ] || { echo "nothing to format huh. check your partitions"; exit 1; }
+[ -e "$syspart" -a -e "$datapart" ] || { echo "nothing to format huh. check your partitions"; exit 1; }
 target=$1
 #force unmount and suppress errors
 force_umount() {
     umount -lf "$1" 2>/dev/null || true
 }
-#format ESP only
-if [ "$target" = "esp" ]; then
-    echo "Formatting ESP partition..."
-    force_umount "$esppart"
-    mkfs.fat -F32 -s1 "$esppart" -n ESPNABU
-    echo "ESP format done!"
+wipe() {
+    force_umount "$1"
+    dd if=/dev/zero of="$1" bs=4096 count=4096 conv=fsync
+}
+case "$target" in
+    system|data|userdata|all) ;;
+    *) echo "Usage: format data|system|userdata|all"; exit 1 ;;
+esac
+
+#format system only
+if [ "$target" = "system" ]; then
+    echo "Formatting iPadOS system partition..."
+    wipe "$syspart"
+    echo "SYSTEM format done!"
     exit 0
 fi
-#format WIN only
-if [ "$target" = "win" ]; then
-    echo "Formatting WIN partition..."
-    force_umount "$winpart"
-    mkfs.ntfs -f "$winpart" -L WINNABU
-    echo "WIN format done!"
+#format data only
+if [ "$target" = "data" ]; then
+    echo "Formatting iPadOS data partition..."
+    wipe "$datapart"
+    echo "DATA format done!"
     exit 0
 fi
 #format userdata only
@@ -38,10 +45,8 @@ if [ "$target" = "userdata" ]; then
     exit 0
 fi
 
-#normally format both
-echo "Formatting ESP and WIN partitions..."
-force_umount "$esppart"
-force_umount "$winpart"
-mkfs.fat -F32 -s1 "$esppart" -n ESPNABU
-mkfs.ntfs -f "$winpart" -L WINNABU
+#format both iPadOS partitions
+echo "Formatting iPadOS system and data partitions..."
+wipe "$syspart"
+wipe "$datapart"
 echo "Both partitions formatted successfully!"

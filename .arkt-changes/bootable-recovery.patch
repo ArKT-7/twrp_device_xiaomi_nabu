@@ -1,6 +1,6 @@
 diff -ruN '--exclude=.git' /bootable/recovery/data.cpp /bootable/recovery/data.cpp
---- /bootable/recovery/data.cpp	2026-07-23 12:30:59.326065606 +0530
-+++ /bootable/recovery/data.cpp	2026-09-20 06:35:08.565636639 +0530
+--- /bootable/recovery/data.cpp	2026-10-19 08:03:38.677308384 +0530
++++ /bootable/recovery/data.cpp	2026-12-30 02:10:10.131447603 +0530
 @@ -764,7 +764,7 @@
  	mPersist.SetValue(TW_SDPART_FILE_SYSTEM, "ext3");
  	mPersist.SetValue(TW_TIME_ZONE_GUISEL, "CST6;CDT,M3.2.0,M11.1.0");
@@ -29,9 +29,18 @@ diff -ruN '--exclude=.git' /bootable/recovery/data.cpp /bootable/recovery/data.c
  
  void DataManager::Vibrate(const string& varName)
 diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/gui/action.cpp
---- /bootable/recovery/gui/action.cpp	2026-07-23 12:30:59.336490674 +0530
-+++ /bootable/recovery/gui/action.cpp	2026-10-08 21:10:42.402592958 +0530
-@@ -210,6 +210,15 @@
+--- /bootable/recovery/gui/action.cpp	2026-10-19 08:03:38.677557047 +0530
++++ /bootable/recovery/gui/action.cpp	2026-12-30 02:10:10.132686088 +0530
+@@ -26,6 +26,8 @@
+ #include <sys/mman.h>
+ #include <sys/types.h>
+ #include <sys/ioctl.h>
++#include <vector>
++#include <linux/fs.h>
+ #include <linux/input.h>
+ #include <time.h>
+ #include <unistd.h>
+@@ -210,6 +212,15 @@
  		ADD_ACTION(enablefastboot);
  		ADD_ACTION(changeterminal);
  		ADD_ACTION(unmapsuperdevices);
@@ -47,7 +56,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
  
  		// remember actions that run in the caller thread
  		for (mapFunc::const_iterator it = mf.begin(); it != mf.end(); ++it)
-@@ -557,6 +566,7 @@
+@@ -557,6 +568,7 @@
  
  int GUIAction::reboot(std::string arg)
  {
@@ -55,7 +64,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
  	sync();
  	DataManager::SetValue("tw_gui_done", 1);
  	DataManager::SetValue("tw_reboot_arg", arg);
-@@ -594,6 +604,7 @@
+@@ -594,6 +606,7 @@
  	// to prevent crashing which could occur when we start deleting
  	// GUI resources in the action thread while we attempt to render
  	// with those same resources in another thread.
@@ -63,7 +72,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
  	return 0;
  }
  
-@@ -672,10 +683,14 @@
+@@ -672,10 +685,14 @@
  		gui_msg("simulating=Simulating actions...");
  	else {
  		DataManager::ResetDefaults();
@@ -78,7 +87,106 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
  	return 0;
  }
  
-@@ -1933,8 +1948,12 @@
+@@ -1788,6 +1805,60 @@
+ 	return 0;
+ }
+ 
++static const char* const IOS_SYSTEM_PART = "/dev/block/bootdevice/by-name/hakios_system";
++
++static bool IsApfsByArKT(const std::string& file, unsigned long long* container = nullptr)
++{
++    unsigned char header[48];
++    int fd = open(file.c_str(), O_RDONLY | O_LARGEFILE);
++    if (fd < 0) return false;
++    bool ok = read(fd, header, sizeof(header)) == static_cast<ssize_t>(sizeof(header))
++        && memcmp(header + 32, "NXSB", 4) == 0;
++    close(fd);
++    if (ok && container != nullptr) {
++        uint32_t block_size;
++        uint64_t block_count;
++        memcpy(&block_size, header + 36, sizeof(block_size));
++        memcpy(&block_count, header + 40, sizeof(block_count));
++        *container = block_count * block_size;
++    }
++    return ok;
++}
++
++static std::string CheckApfsByArKT(const std::string& file)
++{
++    unsigned long long container = 0;
++    unsigned long long size = TWFunc::Get_File_Size(file);
++    if (!IsApfsByArKT(file, &container) || size < container) return "apfs_image_warn";
++
++    TWPartition* part = PartitionManager.Find_Partition_By_Path("/hakios_system");
++    if (part == NULL || !part->Is_Present) return "apfs_part_warn";
++    if (size > TWFunc::IOCTL_Get_Block_Size(IOS_SYSTEM_PART)) return "apfs_size_warn";
++    return "";
++}
++
++static bool VerifyApfsByArKT(const std::string& file)
++{
++    int src = open(file.c_str(), O_RDONLY | O_LARGEFILE);
++    int dst = open(IOS_SYSTEM_PART, O_RDONLY | O_LARGEFILE);
++    unsigned long long size = TWFunc::Get_File_Size(file), done = 0;
++    bool ok = src >= 0 && dst >= 0 && fsync(dst) == 0;
++    if (ok) ioctl(dst, BLKFLSBUF, 0);
++
++    std::vector<char> a(1048576), b(1048576);
++    while (ok && done < size) {
++        size_t want = std::min<unsigned long long>(size - done, a.size());
++        ok = read(src, a.data(), want) == static_cast<ssize_t>(want)
++            && read(dst, b.data(), want) == static_cast<ssize_t>(want)
++            && memcmp(a.data(), b.data(), want) == 0;
++        done += want;
++        DataManager::SetValue("ui_progress", static_cast<int>(done * 100 / size));
++    }
++    if (src >= 0) close(src);
++    if (dst >= 0) close(dst);
++    return ok;
++}
++
+ int GUIAction::flashimage(std::string arg __unused)
+ {
+ 	int op_status = 0;
+@@ -1798,6 +1869,17 @@
+ 	DataManager::GetValue("tw_zip_location", path);
+ 	DataManager::GetValue("tw_file", filename);
+ 
++	const std::string image = path + "/" + filename;
++	const bool apfs = IsApfsByArKT(image);
++	const bool to_ios = DataManager::GetStrValue("tw_flash_partition") == "/hakios_system;";
++	if (apfs || to_ios) {
++		if (!to_ios || !CheckApfsByArKT(image).empty()) {
++			gui_print("\nWrong image or partition selected, nothing was written.\n");
++			operation_end(1);
++			return 0;
++		}
++	}
++
+ #ifdef AB_OTA_UPDATER
+ 	string target = DataManager::GetStrValue("tw_flash_partition");
+ 	unsigned int pos = target.find_last_of(';');
+@@ -1825,6 +1907,19 @@
+ 		else
+ 			op_status = 1; // fail
+ 	}
++
++	if (apfs) {
++		if (op_status == 0) {
++			gui_print("\nVerifying iPadOS system...\n");
++			op_status = VerifyApfsByArKT(image) ? 0 : 1;
++		}
++		if (op_status == 0) {
++			gui_print("\niPadOS flashed and verified.\n");
++		} else {
++			TWFunc::Exec_Cmd("dd if=/dev/zero of=" + std::string(IOS_SYSTEM_PART) + " bs=4096 count=1 conv=fsync");
++			gui_print("\nFlashing failed. Flash the image again before booting iPadOS.\n");
++		}
++	}
+ 	
+ 	operation_end(op_status);
+ 	return 0;
+@@ -1933,8 +2028,12 @@
  	int op_status = 0;
  
  	operation_start("Set Language");
@@ -92,7 +200,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
  	op_status = 0; // success
  
  	operation_end(op_status);
-@@ -2373,3 +2392,238 @@
+@@ -2373,3 +2472,249 @@
  	operation_end(op_status);
  	return 0;
  }
@@ -139,19 +247,19 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
 +int GUIAction::formatbyarkt(std::string arg)
 +{
 +	if (arg != "pass") {
-+       bool win_present = TWFunc::PartitionPresentByArKT("win");
-+       bool esp_present = TWFunc::PartitionPresentByArKT("esp");
++       bool data_present = TWFunc::PartitionPresentByArKT("hakios_data");
++       bool sys_present = TWFunc::PartitionPresentByArKT("hakios_system");
 +
-+        if (!win_present && !esp_present) {
++        if (!data_present && !sys_present) {
 +            gui_changeOverlay("part_not_found");
 +            return 0;
 +        }
-+        DataManager::SetValue("arkt_win_present", win_present ? 1 : 0);
-+        DataManager::SetValue("arkt_esp_present", esp_present ? 1 : 0);
-+        DataManager::SetValue("arkt_format_win", win_present ? 1 : 0);
-+        DataManager::SetValue("arkt_format_esp", esp_present ? 1 : 0);
++        DataManager::SetValue("arkt_data_present", data_present ? 1 : 0);
++        DataManager::SetValue("arkt_sys_present", sys_present ? 1 : 0);
++        DataManager::SetValue("arkt_format_data", data_present ? 1 : 0);
++        DataManager::SetValue("arkt_format_sys", data_present ? 0 : 1);
 +
-+        gui_changeOverlay("winformat_warn");
++        gui_changeOverlay("iosformat_warn");
 +        return 0;
 +    }
 +
@@ -227,7 +335,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
 +    TWFunc::PartitionSizesByArKT();
 +
 +    const int RESERVED_END   = 7000;
-+    const int RESERVED_START = 11222;
++    const int RESERVED_START = 10872;
 +
 +    std::string value;
 +    DataManager::GetValue(ARKT_PART_SIZE, value);
@@ -242,31 +350,31 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
 +    }
 +
 +    long long total_usable_mb = std::stoll(total_mb_str);
-+    double win_max = total_usable_mb / 1000.0;
-+    double win_gb = std::stod(value);
++    double ios_max = total_usable_mb / 1000.0;
++    double ios_gb = std::stod(value);
 +
-+    if (win_gb < 25.0 || win_gb > win_max) {
++    if (ios_gb < 4.0 || ios_gb > ios_max) {
 +        gui_changeOverlay("partition_warn");
 +        return 1;
 +    }
 +
-+    long long win_end_mb = static_cast<long long>(win_gb * 1000.0);
-+    win_end_mb = ((win_end_mb + 1023) / 1024) * 1024;
-+    win_gb = static_cast<double>(win_end_mb) / 1000.0;
++    long long data_mb = static_cast<long long>(ios_gb * 1000.0);
++    data_mb = ((data_mb + 1023) / 1024) * 1024;
++    ios_gb = static_cast<double>(data_mb) / 1000.0;
 +
-+    double userdata_mb = static_cast<double>(total_usable_mb) - win_end_mb + RESERVED_END;
++    double userdata_mb = static_cast<double>(total_usable_mb) - data_mb + RESERVED_END;
 +    double userdata_gb = userdata_mb / 1000.0;
 +
-+    LOGINFO("Windows Partition: %.2f GB\n", win_gb);
++    LOGINFO("iPadOS Data Partition: %.2f GB\n", ios_gb);
 +    LOGINFO("Android Partition: %.2f GB\n", userdata_gb);
 +
-+    char win_str[16], user_str[16];
-+    snprintf(win_str, sizeof(win_str), "%.2f", win_gb);
++    char ios_str[16], user_str[16];
++    snprintf(ios_str, sizeof(ios_str), "%.2f", ios_gb);
 +    snprintf(user_str, sizeof(user_str), "%.2f", userdata_gb);
 +
-+    DataManager::SetValue("win_part_size", std::string(win_str));
++    DataManager::SetValue("ios_data_size", std::string(ios_str));
 +    DataManager::SetValue("userdata_part_size", std::string(user_str));
-+    DataManager::SetValue("win_end_size", static_cast<int>(win_end_mb + RESERVED_START));
++    DataManager::SetValue("ios_sys_start", static_cast<int>(RESERVED_START + userdata_mb));
 +
 +    gui_changeOverlay("partition_confirm");
 +    return 0;
@@ -302,7 +410,18 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
 +    if (pos != std::string::npos)
 +        ext = filename.substr(pos);
 +
-+    if (ext == ".img" || ext == ".IMG") {
++    if (ext == ".apfs" || ext == ".APFS" || IsApfsByArKT(filepath)) {
++        std::string warn = CheckApfsByArKT(filepath);
++        if (!warn.empty()) {
++            gui_changeOverlay(warn);
++            return 0;
++        }
++        DataManager::SetValue("tw_is_slot_part", 0);
++        DataManager::SetValue("tw_flash_both_slots", 0);
++        DataManager::SetValue("tw_flash_partition", "/hakios_system;");
++        gui_changePage("flashimage_confirm");
++
++    } else if (ext == ".img" || ext == ".IMG") {
 +        DataManager::SetValue("tw_is_slot_part", 0);
 +        DataManager::SetValue("tw_flash_both_slots", 1);
 +
@@ -334,7 +453,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/action.cpp /bootable/recovery/
 \ No newline at end of file
 diff -ruN '--exclude=.git' /bootable/recovery/gui/fill.cpp /bootable/recovery/gui/fill.cpp
 --- /bootable/recovery/gui/fill.cpp	2026-07-23 12:30:59.336490674 +0530
-+++ /bootable/recovery/gui/fill.cpp	2026-10-15 01:50:44.306144622 +0530
++++ /bootable/recovery/gui/fill.cpp	2026-12-30 02:10:10.133543967 +0530
 @@ -32,6 +32,7 @@
  #include <time.h>
  #include <unistd.h>
@@ -372,8 +491,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/fill.cpp /bootable/recovery/gu
  }
  
 diff -ruN '--exclude=.git' /bootable/recovery/gui/objects.hpp /bootable/recovery/gui/objects.hpp
---- /bootable/recovery/gui/objects.hpp	2026-07-23 12:30:59.337074766 +0530
-+++ /bootable/recovery/gui/objects.hpp	2026-10-14 20:20:43.881693608 +0530
+--- /bootable/recovery/gui/objects.hpp	2026-10-19 08:03:38.677666693 +0530
++++ /bootable/recovery/gui/objects.hpp	2026-12-30 02:10:10.134031595 +0530
 @@ -256,6 +256,7 @@
  
  protected:
@@ -400,7 +519,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/objects.hpp /bootable/recovery
  	int fileexists(std::string arg);
 diff -ruN '--exclude=.git' /bootable/recovery/gui/pages.cpp /bootable/recovery/gui/pages.cpp
 --- /bootable/recovery/gui/pages.cpp	2026-07-23 12:30:59.337074766 +0530
-+++ /bootable/recovery/gui/pages.cpp	2026-10-14 16:01:04.188004720 +0530
++++ /bootable/recovery/gui/pages.cpp	2026-12-30 02:10:10.135266689 +0530
 @@ -522,9 +522,20 @@
  
  int Page::Render(void)
@@ -443,7 +562,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/pages.cpp /bootable/recovery/g
  		return ret;
 diff -ruN '--exclude=.git' /bootable/recovery/gui/scrolllist.cpp /bootable/recovery/gui/scrolllist.cpp
 --- /bootable/recovery/gui/scrolllist.cpp	2026-07-23 12:30:59.337074766 +0530
-+++ /bootable/recovery/gui/scrolllist.cpp	2026-10-15 01:51:15.091638243 +0530
++++ /bootable/recovery/gui/scrolllist.cpp	2026-12-30 02:10:10.136053480 +0530
 @@ -303,8 +303,9 @@
  		gr_fill(centerX - mFastScrollLineW / 2, y + boxH, mFastScrollLineW, fHeight - boxY - boxH);
  
@@ -457,7 +576,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/scrolllist.cpp /bootable/recov
  		mFastScrollRectCurrentH = boxH;
 diff -ruN '--exclude=.git' /bootable/recovery/gui/text.cpp /bootable/recovery/gui/text.cpp
 --- /bootable/recovery/gui/text.cpp	2026-07-23 12:30:59.337074766 +0530
-+++ /bootable/recovery/gui/text.cpp	2026-10-15 01:49:09.424961512 +0530
++++ /bootable/recovery/gui/text.cpp	2026-12-30 02:10:10.136417335 +0530
 @@ -79,6 +79,8 @@
  	child = FindNode(node, "noscaling");
  	if (child) {
@@ -469,7 +588,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/gui/text.cpp /bootable/recovery/gu
  			maxWidth = gr_fb_width() - mRenderX;
 diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/events.cpp /bootable/recovery/minuitwrp/events.cpp
 --- /bootable/recovery/minuitwrp/events.cpp	2026-07-23 12:30:59.374978875 +0530
-+++ /bootable/recovery/minuitwrp/events.cpp	2026-09-21 13:29:57.878208664 +0530
++++ /bootable/recovery/minuitwrp/events.cpp	2026-12-30 02:10:10.136719281 +0530
 @@ -27,6 +27,8 @@
  #include <stdio.h>
  #include <string.h>
@@ -541,7 +660,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/events.cpp /bootable/rec
  #endif
 diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/graphics.cpp /bootable/recovery/minuitwrp/graphics.cpp
 --- /bootable/recovery/minuitwrp/graphics.cpp	2026-07-23 12:30:59.374978875 +0530
-+++ /bootable/recovery/minuitwrp/graphics.cpp	2026-10-14 20:20:43.883991258 +0530
++++ /bootable/recovery/minuitwrp/graphics.cpp	2026-12-30 02:10:10.137183602 +0530
 @@ -30,6 +30,7 @@
  #include <linux/kd.h>
  
@@ -905,7 +1024,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/graphics.cpp /bootable/r
  int gr_fb_width(void)
 diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/include/minuitwrp/minui.h /bootable/recovery/minuitwrp/include/minuitwrp/minui.h
 --- /bootable/recovery/minuitwrp/include/minuitwrp/minui.h	2026-07-23 12:30:59.375351105 +0530
-+++ /bootable/recovery/minuitwrp/include/minuitwrp/minui.h	2026-10-14 20:20:43.884375929 +0530
++++ /bootable/recovery/minuitwrp/include/minuitwrp/minui.h	2026-12-30 02:10:10.137544269 +0530
 @@ -48,6 +48,10 @@
  void gr_clip(int x, int y, int w, int h);
  void gr_noclip();
@@ -918,8 +1037,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/minuitwrp/include/minuitwrp/minui.
  gr_surface gr_render_circle(int radius, unsigned char r, unsigned char g, unsigned char b, unsigned char a);
  
 diff -ruN '--exclude=.git' /bootable/recovery/openrecoveryscript.cpp /bootable/recovery/openrecoveryscript.cpp
---- /bootable/recovery/openrecoveryscript.cpp	2025-12-23 23:01:31.707604645 +0530
-+++ /bootable/recovery/openrecoveryscript.cpp	2026-03-28 11:55:23.708462443 +0530
+--- /bootable/recovery/openrecoveryscript.cpp	2026-10-19 08:03:38.677876907 +0530
++++ /bootable/recovery/openrecoveryscript.cpp	2026-12-30 02:10:10.137818804 +0530
 @@ -62,27 +62,34 @@
  #define SCRIPT_COMMAND_SIZE 512
  
@@ -978,7 +1097,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/openrecoveryscript.cpp /bootable/r
  int OpenRecoveryScript::copy_script_file(string filename) {
 diff -ruN '--exclude=.git' /bootable/recovery/partitionmanager.cpp /bootable/recovery/partitionmanager.cpp
 --- /bootable/recovery/partitionmanager.cpp	2026-07-23 12:30:59.379261634 +0530
-+++ /bootable/recovery/partitionmanager.cpp	2026-10-07 22:41:41.095606344 +0530
++++ /bootable/recovery/partitionmanager.cpp	2026-12-30 02:10:10.138654010 +0530
 @@ -2380,8 +2380,13 @@
  	std::vector<TWPartition*>::iterator iter;
  
@@ -996,8 +1115,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/partitionmanager.cpp /bootable/rec
  }
  
 diff -ruN '--exclude=.git' /bootable/recovery/prebuilt/Android.mk /bootable/recovery/prebuilt/Android.mk
---- /bootable/recovery/prebuilt/Android.mk	2025-12-23 23:01:31.708567270 +0530
-+++ /bootable/recovery/prebuilt/Android.mk	2026-03-28 11:58:10.983104954 +0530
+--- /bootable/recovery/prebuilt/Android.mk	2026-10-19 08:03:38.678014907 +0530
++++ /bootable/recovery/prebuilt/Android.mk	2026-12-30 02:10:10.139549565 +0530
 @@ -221,11 +221,11 @@
          RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/keystore2
          RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/keystore_cli
@@ -1029,8 +1148,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/prebuilt/Android.mk /bootable/reco
  ifeq ($(AB_OTA_UPDATER), true)
      RECOVERY_BINARY_SOURCE_FILES += $(TARGET_RECOVERY_ROOT_OUT)/system/bin/update_engine_sideload
 diff -ruN '--exclude=.git' /bootable/recovery/twrp.cpp /bootable/recovery/twrp.cpp
---- /bootable/recovery/twrp.cpp	2026-07-23 12:30:59.414842317 +0530
-+++ /bootable/recovery/twrp.cpp	2026-09-21 22:21:53.740134358 +0530
+--- /bootable/recovery/twrp.cpp	2026-10-19 08:03:38.678639401 +0530
++++ /bootable/recovery/twrp.cpp	2026-12-30 02:10:10.139985961 +0530
 @@ -225,6 +225,15 @@
  #ifdef TW_INCLUDE_CRYPTO
  	android::keystore::copySqliteDb();
@@ -1075,8 +1194,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp.cpp /bootable/recovery/twrp.c
  	// Launch the main GUI
  	gui_start();
 diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recovery/twrp-functions.cpp
---- /bootable/recovery/twrp-functions.cpp	2026-07-23 12:30:59.414842317 +0530
-+++ /bootable/recovery/twrp-functions.cpp	2026-10-15 04:10:00.439358378 +0530
+--- /bootable/recovery/twrp-functions.cpp	2026-10-19 08:03:38.678351711 +0530
++++ /bootable/recovery/twrp-functions.cpp	2026-12-30 02:15:25.838376483 +0530
 @@ -59,6 +59,8 @@
  #include <sys/reboot.h>
  #include "gui/rapidxml.hpp"
@@ -1086,7 +1205,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
  #endif // ndef BUILD_TWRPTAR_MAIN
  #ifndef TW_EXCLUDE_ENCRYPTED_BACKUPS
  	#include "openaes/inc/oaes_lib.h"
-@@ -1659,4 +1661,578 @@
+@@ -1659,4 +1661,517 @@
  	return ret;
  }
  
@@ -1098,7 +1217,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +    std::string block_val = "NA", block_display = "NA";
 +    
 +    if (sda_byets > 0) {
-+        long long usable_mb = (sda_byets / 1000000) - 11222 - 7000;
++        long long usable_mb = (sda_byets / 1000000) - 10872 - 8590 - 7000;
 +        block_val = std::to_string(usable_mb);
 +        block_display = std::to_string(usable_mb / 1000);
 +        LOGINFO("BLOCK Partition Aligned Size: %s MB, Display: %s GB\n", block_val.c_str(), block_display.c_str());
@@ -1134,8 +1253,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        DataManager::SetValue("arkt_" + name + "part_display", disp);
 +    };
 +
-+    SetPartSize("win");
-+    SetPartSize("esp");
++    SetPartSize("hakios_data");
++    SetPartSize("hakios_system");
 +    SetPartSize("userdata");
 +}
 +
@@ -1160,7 +1279,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +            [ -e "/twres/twres-arkt/backup/$f" ] && mv -f "/twres/twres-arkt/backup/$f" "/twres/twres-arkt/"
 +        done
 +
-+        SHARED_IMGS="splashteamwin.png enter_terminal.png shift_terminal.png win.png main_button_half_width_low.png shift_terminal_fill.png splashlogo.png backspace_terminal.png main_button_half_width.png space_terminal.png unlock_icon.png cursor.png"
++        SHARED_IMGS="splashteamwin.png enter_terminal.png shift_terminal.png ios.png main_button_half_width_low.png shift_terminal_fill.png splashlogo.png backspace_terminal.png main_button_half_width.png space_terminal.png unlock_icon.png cursor.png"
 +        for img in $SHARED_IMGS; do
 +            [ -f "/twres/twres-arkt/images/$img" ] && mv -f "/twres/twres-arkt/images/$img" "/twres/images/"
 +        done
@@ -1244,24 +1363,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +    }).detach();
 +}
 +
-+struct WinEspArKT {
-+    TWPartition* win = nullptr;
-+    TWPartition* esp = nullptr;
-+    std::string win_part;
-+    std::string esp_part;
-+};
-+
 +bool TWFunc::PartitionPresentByArKT(const std::string& name) {
 +    return Path_Exists("/dev/block/bootdevice/by-name/" + name);
-+}
-+
-+static WinEspArKT FindWinEspByArKT() {
-+    WinEspArKT r;
-+    r.win = PartitionManager.Find_Partition_By_Path("/win");
-+    r.esp = PartitionManager.Find_Partition_By_Path("/esp");
-+    if (TWFunc::PartitionPresentByArKT("win")) r.win_part = "/dev/block/bootdevice/by-name/win";
-+    if (TWFunc::PartitionPresentByArKT("esp")) r.esp_part = "/dev/block/bootdevice/by-name/esp";
-+    return r;
 +}
 +
 +static void FlushBlockDeviceByArKT(const std::string& dev) {
@@ -1290,7 +1393,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +    if (!actual_block.empty()) {
 +        TWFunc::Exec_Cmd("umount -lf " + actual_block + " >/dev/null 2>&1 || true");
 +    }
-+    if (path == "/win" || path == "/esp" || path == "/metadata" || path == "/userdata") {
++    if (path == "/metadata" || path == "/userdata") {
 +        TWFunc::Exec_Cmd("umount -lf /dev/block/bootdevice/by-name" + path + " >/dev/null 2>&1 || true");
 +    }
 +}
@@ -1317,9 +1420,6 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +    gui_print("\nUnmounting all required partitions...");
 +    sync();
 +
-+    ForceUnmountByArKT("/win");
-+    ForceUnmountByArKT("/esp");
-+
 +    std::vector<PartitionList> mountable_parts;
 +    PartitionManager.Get_Partition_List("mount", &mountable_parts);
 +
@@ -1328,7 +1428,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        if (part == nullptr) continue;
 +
 +        const std::string mp = part->Get_Mount_Point();
-+        if (mp == "/data" || mp == "/sdcard" || mp == "/metadata" || mp == "/win" || mp == "/esp") continue;
++        if (mp == "/data" || mp == "/sdcard" || mp == "/metadata") continue;
 +
 +        if (part->Actual_Block_Device.find("sda") != std::string::npos ||
 +            part->Actual_Block_Device.find("bootdevice") != std::string::npos ||
@@ -1370,32 +1470,33 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +{
 +    DataManager::SetValue(TW_ACTION_BUSY, 1);
 +
-+    bool format_win = DataManager::GetIntValue("arkt_format_win") == 1;
-+    bool format_esp = DataManager::GetIntValue("arkt_format_esp") == 1;
++    bool format_data = DataManager::GetIntValue("arkt_format_data") == 1;
++    bool format_sys = DataManager::GetIntValue("arkt_format_sys") == 1;
 +
-+    if (!format_win && !format_esp) {
++    if (!format_data && !format_sys) {
 +        gui_print("\nNothing selected to format lol");
 +        DataManager::SetValue(TW_ACTION_BUSY, 0);
 +        return;
 +    }
 +
-+	if (format_win && format_esp) {
-+		gui_print("\nFormatting Windows and ESP partitions!");
-+	} else if (format_win) {
-+		gui_print("\nFormatting only Windows partition!");
-+	} else if (format_esp) {
-+		gui_print("\nFormatting only ESP partition!");
++	if (format_data && format_sys) {
++		gui_print("\nFormatting iPadOS data and system partitions!");
++	} else if (format_data) {
++		gui_print("\nFormatting only iPadOS data partition!");
++	} else {
++		gui_print("\nFormatting only iPadOS system partition!");
 +	}
 +	gui_print(" ");
 +
-+    std::thread([format_win, format_esp] {
++    std::thread([format_data, format_sys] {
 +        std::this_thread::sleep_for(std::chrono::milliseconds(500));
 +
-+        WinEspArKT we = FindWinEspByArKT();
++        const std::string data_part = "/dev/block/bootdevice/by-name/hakios_data";
++        const std::string sys_part = "/dev/block/bootdevice/by-name/hakios_system";
 +
-+        if ((format_win && (we.win_part.empty() || !TWFunc::Path_Exists(we.win_part))) ||
-+            (format_esp && (we.esp_part.empty() || !TWFunc::Path_Exists(we.esp_part)))) {
-+            gui_print("\nNothing to format, check your partitions if it has Windows & ESP Partitions.");
++        if ((format_data && !TWFunc::Path_Exists(data_part)) ||
++            (format_sys && !TWFunc::Path_Exists(sys_part))) {
++            gui_print("\nNothing to format, check your partitions if it has iPadOS partitions.");
 +            DataManager::SetValue(TW_ACTION_BUSY, 0);
 +            return;
 +        }
@@ -1403,47 +1504,17 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        sync();
 +        PartitionManager.Disable_MTP();
 +        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-+        if (format_win) ForceUnmountByArKT("/win");
-+        if (format_esp) ForceUnmountByArKT("/esp");
 +
-+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
++        int data_code = 0, sys_code = 0;
++        if (format_data) 
++			data_code = Exec_Cmd("dd if=/dev/zero of=" + data_part + " bs=4096 count=4096 conv=fsync");
++        if (format_sys) 
++			sys_code = Exec_Cmd("dd if=/dev/zero of=" + sys_part + " bs=4096 count=4096 conv=fsync");
 +
-+        if (format_win)
-+            Exec_Cmd("dd if=/dev/zero of=" + we.win_part + " bs=512 count=1 >/dev/null 2>&1 || true");
-+        if (format_esp)
-+            Exec_Cmd("dd if=/dev/zero of=" + we.esp_part + " bs=512 count=1 >/dev/null 2>&1 || true");
-+
-+        sync();
-+
-+        std::string esp_out, win_out;
-+        int esp_code = 0, win_code = 0;
-+
-+        if (format_esp) {
-+            esp_code = Exec_Cmd("mkfs.fat -F32 -s1 " + we.esp_part + " -n ESPNABU", esp_out, true);
-+            gui_print("\n%s", esp_out.c_str());
-+        }
-+
-+        if (format_win) {
-+            win_code = Exec_Cmd("mkfs.ntfs -f " + we.win_part + " -L WINNABU", win_out, true);
-+            gui_print("\n%s", win_out.c_str());
-+            Exec_Cmd("ntfsfix " + we.win_part + " >/dev/null 2>&1 || true");
-+        }
-+
-+        if ((format_win && win_code != 0) || (format_esp && esp_code != 0)) {
++        if (data_code != 0 || sys_code != 0) {
 +            gui_print("\nFormatting failed for one or both partitions, check above.");
 +        } else {
 +            gui_print("\nformatted successfully!");
-+            sync();
-+
-+            if (format_win && we.win) {
-+                FlushBlockDeviceByArKT(we.win_part);
-+                we.win->Mount(true);
-+            }
-+            if (format_esp && we.esp) {
-+                FlushBlockDeviceByArKT(we.esp_part);
-+                we.esp->Mount(true);
-+            }
-+
 +            EnableMtpByArKT();
 +        }
 +        sync();
@@ -1493,22 +1564,10 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        android::base::SetProperty("sys.usb.config", "none");
 +        std::this_thread::sleep_for(std::chrono::milliseconds(500));
 +
-+        WinEspArKT we = FindWinEspByArKT();
-+
-+        if (!we.win_part.empty()) {
-+            ForceUnmountByArKT("/win");
-+            Exec_Cmd("ntfsfix -d " + we.win_part + " >/dev/null 2>&1 || true");
-+        }
-+        
-+        ForceUnmountByArKT("/esp");
 +        FlushBlockDeviceByArKT("/dev/block/sda");
 +        Exec_Cmd("echo 3 > /proc/sys/vm/drop_caches");
 +
 +        if (next_action.empty()) {
-+            gui_print("\nRemounting Windows partitions...\n");
-+            PartitionManager.Mount_By_Path("/win", true);
-+            PartitionManager.Mount_By_Path("/esp", true);
-+            sync();
 +            gui_print("\nEnabling MTP...");
 +            EnableMtpByArKT();
 +            sync();
@@ -1553,13 +1612,14 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +
 +        gui_print("\nMaking partitions stock...");
 +        Exec_Cmd("sgdisk --clear --load-backup=/system/bin/gpt0 /dev/block/sda");
++        Exec_Cmd("sgdisk --resize-table 64 /dev/block/sda");
 +
 +        gui_print("\nresizing userdata(Android) partition...");
 +        Exec_Cmd("parted -s /dev/block/sda resizepart 31 100%");
 +		
 +        Exec_Cmd("ln -sf /dev/block/sda31 /dev/block/bootdevice/by-name/userdata");
-+        Exec_Cmd("rm -f /dev/block/bootdevice/by-name/win");
-+        Exec_Cmd("rm -f /dev/block/bootdevice/by-name/esp");
++        Exec_Cmd("rm -f /dev/block/bootdevice/by-name/hakios_system");
++        Exec_Cmd("rm -f /dev/block/bootdevice/by-name/hakios_data");
 +
 +        gui_print("\nFormatting userdata...");
 +        Exec_Cmd("make_f2fs -f -g android /dev/block/sda31");
@@ -1581,7 +1641,7 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +    DataManager::SetValue(TW_ACTION_BUSY, 1);
 +
 +    std::thread([] {
-+		gui_print("\nProceeding with Windows partitioning!\n\n");
++		gui_print("\nProceeding with iPadOS partitioning!\n\n");
 +        CommonByArKT();
 +
 +        for (const std::string& part : {"/sdcard", "/data", "/metadata"}) {
@@ -1598,8 +1658,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        }
 +        std::this_thread::sleep_for(std::chrono::milliseconds(500));
 +
-+        unsigned long long winend;
-+        DataManager::GetValue("win_end_size", winend);
++        unsigned long long sys_start;
++        DataManager::GetValue("ios_sys_start", sys_start);
 +
 +        gui_print("\nMaking partitions stock...");
 +        Exec_Cmd("sgdisk --clear --load-backup=/system/bin/gpt0 /dev/block/sda");
@@ -1609,27 +1669,30 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +
 +        gui_print("\nCreating partitions...");
 +        Exec_Cmd("parted -s /dev/block/sda rm 31");
-+        Exec_Cmd("parted -s /dev/block/sda mkpart esp fat32 10872MB 11222MB");
-+
-+        std::string win_end_str = std::to_string(winend) + "MB";
-+        Exec_Cmd("parted -s /dev/block/sda mkpart win ntfs 11222MB " + win_end_str);
-+        Exec_Cmd("parted -s /dev/block/sda mkpart userdata ext4 " + win_end_str + " 100%");
-+        Exec_Cmd("parted -s /dev/block/sda set 31 esp on");
++        // 4096 byte sectors, aligned to 1 MiB, iPadOS system is 8 GiB
++        unsigned long long sys_sector = sys_start * 1000000 / 4096 / 256 * 256;
++        unsigned long long data_sector = sys_sector + 2097152;
++        std::string sys_end = std::to_string(sys_sector - 1) + "s";
++        std::string data_end = std::to_string(data_sector - 1) + "s";
++        Exec_Cmd("parted -s /dev/block/sda mkpart userdata ext4 2654272s " + sys_end);
++        Exec_Cmd("parted -s /dev/block/sda mkpart hakios_system ext4 " + std::to_string(sys_sector) + "s " + data_end);
++        Exec_Cmd("parted -s /dev/block/sda mkpart hakios_data ext4 " + std::to_string(data_sector) + "s 100%");
++        for (int number = 31; number <= 33; number++) {
++            Exec_Cmd("sgdisk --typecode=" + std::to_string(number) + ":8300 /dev/block/sda");
++        }
 +
 +        std::this_thread::sleep_for(std::chrono::milliseconds(500));
 +        sync();
 +
 +        gui_print("\nFormatting userdata(Android)...");
-+        Exec_Cmd("make_f2fs -f -g android /dev/block/sda33");
++        Exec_Cmd("make_f2fs -f -g android /dev/block/sda31");
 +
 +        gui_print("\nFormatting metadata...");
 +        Exec_Cmd("mke2fs -t ext4 -F /dev/block/sda19");
 +
-+        gui_print("\nFormatting ESP Partition...");
-+        Exec_Cmd("mkfs.fat -F32 -s1 /dev/block/sda31 -n ESPNABU");
-+
-+        gui_print("\nFormatting Windows Partition...\n\n");
-+        Exec_Cmd("mkfs.ntfs -f /dev/block/sda32 -L WINNABU");
++        gui_print("\nClearing iPadOS partitions...");
++        Exec_Cmd("dd if=/dev/zero of=/dev/block/sda32 bs=4096 count=4096 conv=fsync");
++        Exec_Cmd("dd if=/dev/zero of=/dev/block/sda33 bs=4096 count=4096 conv=fsync");
 +        sync();
 +
 +        for (char suffix = 'a'; suffix <= 'f'; ++suffix) {
@@ -1641,19 +1704,14 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +        }
 +
 +        gui_print("\nRefershing symlinks...");
-+        Exec_Cmd("ln -sf /dev/block/sda32 /dev/block/bootdevice/by-name/win");
-+        Exec_Cmd("ln -sf /dev/block/sda31 /dev/block/bootdevice/by-name/esp");
-+        Exec_Cmd("ln -sf /dev/block/sda33 /dev/block/bootdevice/by-name/userdata");
++        Exec_Cmd("ln -sf /dev/block/sda31 /dev/block/bootdevice/by-name/userdata");
++        Exec_Cmd("ln -sf /dev/block/sda32 /dev/block/bootdevice/by-name/hakios_system");
++        Exec_Cmd("ln -sf /dev/block/sda33 /dev/block/bootdevice/by-name/hakios_data");
 +
 +        sync();
 +        PrintPartitionsByArKT();
 +        std::this_thread::sleep_for(std::chrono::milliseconds(700));
 +        PartitionSizesByArKT();
-+
-+        gui_print("\nMounting Windows & ESP partitions...");
-+
-+        PartitionManager.Mount_By_Path("/win", true);
-+        PartitionManager.Mount_By_Path("/esp", true);
 +
 +        sync();
 +        gui_print("\nEnabling MTP...");
@@ -1666,8 +1724,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.cpp /bootable/recov
 +
  #endif // ndef BUILD_TWRPTAR_MAIN
 diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.hpp /bootable/recovery/twrp-functions.hpp
---- /bootable/recovery/twrp-functions.hpp	2026-07-23 12:30:59.414842317 +0530
-+++ /bootable/recovery/twrp-functions.hpp	2026-10-08 20:55:57.359517102 +0530
+--- /bootable/recovery/twrp-functions.hpp	2026-10-19 08:03:38.678465100 +0530
++++ /bootable/recovery/twrp-functions.hpp	2026-12-30 02:10:10.141193895 +0530
 @@ -75,6 +75,18 @@
  	static timespec timespec_diff(timespec& start, timespec& end);	            // Return a diff for 2 times
  	static int32_t timespec_diff_ms(timespec& start, timespec& end);            // Returns diff in ms
@@ -1688,8 +1746,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrp-functions.hpp /bootable/recov
  #ifndef BUILD_TWRPTAR_MAIN
  	static int Recursive_Mkdir(string Path);                                    // Recursively makes the entire path
 diff -ruN '--exclude=.git' /bootable/recovery/twrpRepacker.cpp /bootable/recovery/twrpRepacker.cpp
---- /bootable/recovery/twrpRepacker.cpp	2025-12-23 23:01:31.724043892 +0530
-+++ /bootable/recovery/twrpRepacker.cpp	2026-03-28 11:55:23.711844476 +0530
+--- /bootable/recovery/twrpRepacker.cpp	2026-10-19 08:03:38.678741324 +0530
++++ /bootable/recovery/twrpRepacker.cpp	2026-12-30 02:10:10.141428340 +0530
 @@ -364,8 +364,21 @@
  		gui_msg(Msg(msg::kError, "create_ramdisk_error=failed to create ramdisk to flash."));
  		return false;
@@ -1718,8 +1776,8 @@ diff -ruN '--exclude=.git' /bootable/recovery/twrpRepacker.cpp /bootable/recover
 +}
 \ No newline at end of file
 diff -ruN '--exclude=.git' /bootable/recovery/variables.h /bootable/recovery/variables.h
---- /bootable/recovery/variables.h	2026-07-23 12:30:59.418880739 +0530
-+++ /bootable/recovery/variables.h	2026-10-07 14:47:41.418354969 +0530
+--- /bootable/recovery/variables.h	2026-10-19 08:03:38.678830482 +0530
++++ /bootable/recovery/variables.h	2026-12-30 02:10:10.141622547 +0530
 @@ -17,7 +17,7 @@
  #ifndef _VARIABLES_HEADER_
  #define _VARIABLES_HEADER_

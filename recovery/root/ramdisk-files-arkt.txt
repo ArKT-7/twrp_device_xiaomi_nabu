@@ -208,7 +208,7 @@ twres/images/indeterminate001.png
 twres/images/indeterminate012.png
 twres/images/shift_terminal.png
 twres/images/shift.png
-twres/images/win.png
+twres/images/ios.png
 twres/images/kb_arrow_up.png
 twres/images/slider_used.png
 twres/images/checkbox_true.png
@@ -3531,7 +3531,7 @@ system/bin/msc
 system/bin/avbctl
 system/bin/chcon
 system/bin/dos2unix
-system/bin/backupwin
+system/bin/backupios
 system/bin/common
 system/bin/echo
 system/bin/hwclock
@@ -3640,7 +3640,7 @@ system/bin/fsck.f2fs
 system/bin/sha256sum
 system/bin/restore
 system/bin/restoregpt
-system/bin/restorewin
+system/bin/restoreios
 system/bin/iconv
 system/bin/mke2fs
 system/bin/fixvb

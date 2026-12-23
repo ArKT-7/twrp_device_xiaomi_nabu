@@ -1,0 +1,29 @@
+#!/sbin/bash
+syspart=/dev/block/by-name/hakios_system
+datapart=/dev/block/by-name/hakios_data
+
+printf "\n=== iPadOS Backup Restore ===\n"
+printf "Default backup path: /sdcard/iosbackup\n"
+printf "Enter custom path or press Enter to use default:\n> "
+read -r p
+backuppath="${p:-/sdcard/iosbackup}"
+
+[ -e "$syspart" -a -e "$datapart" ] || { echo "iPadOS partitions missing"; exit 1; }
+# check both files before writing anything
+for n in hakios_system hakios_data; do
+    requsize=$(cat "$backuppath/$n.size" 2>/dev/null)
+    partsize=$(blockdev --getsize64 /dev/block/by-name/$n 2>/dev/null)
+    [ -n "$requsize" -a -n "$partsize" ] || { echo "Failed to get size of $n"; exit 1; }
+    [ "$partsize" -ge "$requsize" ] || { echo "$n partition is too small"; exit 1; }
+    echo "Checking $n..."
+    gzip -t "$backuppath/$n.img.gz" || { echo "No good backup of $n in $backuppath"; exit 1; }
+done
+
+set -o pipefail
+for n in hakios_system hakios_data; do
+    echo "Restoring $n..."
+    umount -lf /dev/block/by-name/$n 2>/dev/null
+    gzip -dc "$backuppath/$n.img.gz" | dd of=/dev/block/by-name/$n bs=1048576 || { echo "Failed to restore $n"; exit 1; }
+done
+sync
+echo "Restoration complete"

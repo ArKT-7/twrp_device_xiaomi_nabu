@@ -24,8 +24,8 @@
 /efsg          emmc    /dev/block/bootdevice/by-name/fsg                         flags=backup=1;subpartitionof=/efs1
 /persist       ext4    /dev/block/bootdevice/by-name/persist                     flags=display="persist"
 /persist_image emmc    /dev/block/bootdevice/by-name/persist                     flags=display="persist";flashimg=1
-/win           ntfs   /dev/block/bootdevice/by-name/win                          flags=display="Windows";storage
-/esp           vfat   /dev/block/bootdevice/by-name/esp                          flags=fsflags=utf8;display="ESP";storage
+/hakios_system emmc    /dev/block/bootdevice/by-name/hakios_system               flags=display="iPadOS System";backup=1;flashimg=1
+/hakios_data   emmc    /dev/block/bootdevice/by-name/hakios_data                 flags=display="iPadOS Data";backup=1
 
 # Removable storage
 /usbstorage    auto    /dev/block/sdg1                    /dev/block/sdg         flags=fsflags=utf8;display="USB Storage";storage;wipeingui;removable

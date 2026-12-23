@@ -25,7 +25,7 @@
 		<font name="keylabel-longpress" filename="RobotoCondensed-Regular.ttf" size="26"/>
 
 		<image name="logo" filename="logo" retainaspect="1"/>
-		<image name="win" filename="win" retainaspect="1"/>
+		<image name="ios" filename="ios" retainaspect="1"/>
 		<image name="main_button" filename="main_button"/>
 		<image name="main_button_half_width" filename="main_button_half_width"/>
 		<image name="main_button_half_width_low" filename="main_button_half_width_low"/>
@@ -272,17 +272,17 @@
 
 			<image>
 				<condition var1="tw_busy" var2="1"/>
-				<image resource="win"/>
+				<image resource="ios"/>
 				<placement x="1770" y="46"/>
 			</image>
 
 			<button>
-				<image resource="win"/>
+				<image resource="ios"/>
 				<condition var1="tw_busy" var2="0"/>
 				<placement x="1770" y="46"/>
 				<actions>
 					<action function="set">show_cluttered_Wbar=1</action>
-					<action function="page">wintools</action>
+					<action function="page">iostools</action>
 				</actions>
 			</button>
 
@@ -336,7 +336,7 @@
 				<condition var1="show_cluttered_Wbar" var2="1"/>
 				<font resource="font_s"/>
 				<placement x="%indent%" y="3"/>
-				<text>{@cpu_temp=CPU: %tw_cpu_temp% °C}    ESP: %arkt_esppart_display%    WIN: %arkt_winpart_display%    DATA: %arkt_userdatapart_display%    </text>
+				<text>{@cpu_temp=CPU: %tw_cpu_temp% °C}    SYS: %arkt_hakios_systempart_display%    DATA: %arkt_hakios_datapart_display%    UD: %arkt_userdatapart_display%    </text>
 			</text>
 
 			<text color="%text_color%">

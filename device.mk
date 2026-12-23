@@ -86,7 +86,7 @@ TARGET_SCREEN_WIDTH := 1600
 # == TWRP UI Configuration ==
 # ==================================================
 TW_THEME := portrait_hdpi
-TW_DEVICE_VERSION := 4 Mod Recovery For Windows by ArKT
+TW_DEVICE_VERSION := 4 Mod Recovery For iPadOS by ArKT
 BOARD_HAS_NO_REAL_SDCARD := true
 RECOVERY_SDCARD_ON_DATA := true
 TW_EXCLUDE_DEFAULT_USB_INIT := true
